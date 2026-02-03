@@ -1,0 +1,41 @@
+{
+  "system": {
+    "version": "25.0.0-TITAN",
+    "environment": "production",
+    "debug_mode": false,
+    "max_concurrent_requests": 5
+  },
+  "search": {
+    "default_limit": 20,
+    "max_history": 50,
+    "debounce_ms": 400,
+    "auto_complete_enabled": true,
+    "fuzzy_matching": true
+  },
+  "api": {
+    "pubchem_base": "https://pubchem.ncbi.nlm.nih.gov/rest/pug",
+    "backup_endpoints": [
+      "https://pubchem.ncbi.nlm.nih.gov/rest/pug_beta"
+    ],
+    "timeout": 10000
+  },
+  "visualization": {
+    "default_view": "grid",
+    "enable_3d_preview": true,
+    "chart_colors": {
+      "primary": "#6366f1",
+      "secondary": "#10b981",
+      "danger": "#f43f5e",
+      "warning": "#f59e0b",
+      "background": "#0f172a"
+    }
+  },
+  "export": {
+    "allowed_formats": ["json", "csv", "sdf", "xml"],
+    "include_metadata": true
+  },
+  "safety": {
+    "tox_check_enabled": true,
+    "risk_threshold": 0.7
+  }
+}
