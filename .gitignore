@@ -2,3 +2,13 @@ node_modules/
 venv/
 __pycache__/
 .env
+
+# Local databases and caches
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+.venv/
+dist/
+.pytest_cache/
+.ruff_cache/

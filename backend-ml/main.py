@@ -51,7 +51,7 @@ try:
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import JSONResponse, StreamingResponse
     from pydantic import BaseModel, Field, validator
-    from pydantic_settings import BaseSettings
+    from pydantic_settings import BaseSettings, SettingsConfigDict
     import uvicorn
     import jwt
     import numpy as np
@@ -80,6 +80,16 @@ except ImportError:
     RDKIT_AVAILABLE = False
     print("[WARNING] RDKit not available. Using simulation mode.")
 
+# Synthetic accessibility (Ertl & Schuffenhauer 2009), shipped in RDKit Contrib
+sascorer = None
+if RDKIT_AVAILABLE:
+    try:
+        from rdkit import RDConfig
+        sys.path.append(os.path.join(RDConfig.RDContribDir, "SA_Score"))
+        import sascorer  # noqa: E402
+    except ImportError:
+        sascorer = None
+
 
 # ==============================================================================
 # 1. CONFIGURATION
@@ -103,8 +113,7 @@ class Settings(BaseSettings):
     MAX_CONTEXT_TOKENS: int = 8192
     EMBEDDING_DIMENSION: int = 128
     
-    class Config:
-        env_file = ".env"
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 settings = Settings()
@@ -513,7 +522,9 @@ class JobQueue:
         return {
             "best_pose": {"affinity": round(-8.5 + random.uniform(-2, 2), 2), "rmsd": 0.0},
             "poses": [{"rank": r + 1, "affinity": round(-8.5 + random.uniform(-2, 2) + r * 0.3, 2)} for r in range(9)],
-            "interactions": {"hydrogen_bonds": ["ASP32", "THR234"], "hydrophobic": ["PHE456"]}
+            "interactions": {"hydrogen_bonds": ["ASP32", "THR234"], "hydrophobic": ["PHE456"]},
+            # Placeholder: no docking engine is run. Replace with AutoDock Vina.
+            "simulated": True,
         }
     
     def _run_dynamics(self, job: Job) -> Dict:
@@ -522,7 +533,8 @@ class JobQueue:
             time.sleep(0.2)
             self._update_progress(job.id, (i + 1) * 5, f"MD step {i + 1}/20")
             trajectory.append({"step": i, "energy": -1000 + random.uniform(-50, 50)})
-        return {"trajectory": trajectory, "final_energy": trajectory[-1]["energy"]}
+        # Placeholder: random energies, no molecular dynamics is run.
+        return {"trajectory": trajectory, "final_energy": trajectory[-1]["energy"], "simulated": True}
     
     def _run_screening(self, job: Job) -> Dict:
         compounds = job.payload.get("compounds", 100)
@@ -534,7 +546,8 @@ class JobQueue:
             score = random.uniform(-12, -4)
             if score < -8:
                 hits.append({"id": f"compound_{i}", "score": round(score, 2)})
-        return {"total_screened": compounds, "hits": sorted(hits, key=lambda x: x["score"])[:20]}
+        # Placeholder: random scores, no virtual screening is run.
+        return {"total_screened": compounds, "hits": sorted(hits, key=lambda x: x["score"])[:20], "simulated": True}
     
     def _run_generic(self, job: Job) -> Dict:
         for i in range(5):
@@ -801,7 +814,12 @@ class ChemistryEngine:
         except:
             qed = 0.5
         
-        sa_score = 5.0  # Default if sascorer not available
+        # 1 (easy to make) .. 10 (hard); 5.0 only when the scorer is unavailable
+        sa_score = sascorer.calculateScore(mol) if sascorer else 5.0
+        try:
+            scaffold = MurckoScaffold.MurckoScaffoldSmiles(mol=mol)
+        except Exception:
+            scaffold = ""
         
         is_lipinski = mw <= 500 and logp <= 5 and h_donors <= 5 and h_acceptors <= 10
         is_veber = rotatable_bonds <= 10 and tpsa <= 140
@@ -862,7 +880,7 @@ class ChemistryEngine:
             "spectra_nmr": [],
             "structure_3d_block": structure_3d,
             "fingerprint": [],
-            "scaffold": "",
+            "scaffold": scaffold,
             "similar_compounds": [],
             "created_at": datetime.now(timezone.utc).isoformat(),
             "metadata": {}
@@ -1388,7 +1406,9 @@ async def simulate_reaction(payload: ReactionRequest):
         "reaction_type": payload.reaction_type or "Unknown",
         "affinity": round(random.uniform(-10, -5), 2),
         "enthalpy": round(random.uniform(-150, -50), 2),
-        "success_probability": round(random.uniform(0.6, 0.95), 2)
+        "success_probability": round(random.uniform(0.6, 0.95), 2),
+        # Placeholder: random values, no reaction prediction is run.
+        "simulated": True,
     }
 
 
